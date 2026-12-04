@@ -270,13 +270,14 @@ function spotScreen(){
   const d=DATA[spot.id],s0=dayStart(S.day).getTime();
   const tl=d.hilo.filter(p=>p.t>=s0&&p.t<s0+864e5).map(p=>(p.type==='H'?'High ':'Low ')+p.v.toFixed(1)+' ft at '+new Date(p.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}));
   h+='<div class="card"><h2 class="lbl">TIDES</h2><p style="margin:8px 0 0;font-size:15px">'+(tl.length?esc(tl.join(' · ')):'Tide predictions did not load.')+'</p></div>';
+  if(Math.max(...sizes.map(x=>x||0))*1.15>=8)h+='<p class="card" style="margin:0;font-size:15px;border-color:#C9732E"><strong>Big surf.</strong> Waves this size bring strong currents and long hold-downs. Experienced surfers only.</p>';
   h+='<p style="margin:0;font-size:15px;line-height:1.55;color:var(--soft)">'+esc(spot.note)+'</p>';
   h+='<a class="btn" style="display:block;text-align:center;text-decoration:none;line-height:24px" href="https://maps.apple.com/?daddr='+spot.beach[0]+','+spot.beach[1]+'">Get directions</a>';
   // report logging
   const mineReps=REPORTS.filter(r=>r.spot===spot.id).slice(-3).reverse();
   h+='<div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 class="lbl">HOW WAS IT? LOG WHAT YOU SAW</h2>'+
     (spot.zones.length>1?'<div class="chips">'+spot.zones.map((z,k)=>'<button class="chip" data-act="logzone" data-k="'+k+'" aria-pressed="'+(S.logZone===k)+'">'+esc(z.name)+'</button>').join('')+'</div>':'')+
-    '<div class="chips">'+['1–2','2–3','3–4','4–6','6–8','8–10','10+'].map(v=>'<button class="chip" data-act="logsize" data-v="'+v+'" aria-pressed="'+(S.logSize===v)+'">'+v+' ft</button>').join('')+'</div>'+
+    '<div class="chips">'+['1–2','2–3','3–4','4–6','6–8','8–10','10–12','12–15','15+'].map(v=>'<button class="chip" data-act="logsize" data-v="'+v+'" aria-pressed="'+(S.logSize===v)+'">'+v+' ft</button>').join('')+'</div>'+
     '<button class="btn" data-act="logsave" '+(S.logSize?'':'disabled style="opacity:.5"')+'>Save report</button>'+
     (mineReps.length?'<div class="mu" style="font-size:13px">'+mineReps.map(r=>esc(new Date(r.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+new Date(r.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+' · '+r.zone+': saw '+r.saw+' ft, app said '+r.said)).join('<br>')+'</div>':'')+
     '<p class="mu" style="margin:0;font-size:12px">Reports stay on this phone. Copy them from the home screen to share, and they will be used to tune this spot.</p></div>';

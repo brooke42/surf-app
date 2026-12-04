@@ -14,7 +14,9 @@ window.SPOTS = [
   {id:'ob', name:'Ocean Beach', area:'San Francisco', drive:15, lat:37.76, lon:-122.53, beach:[37.7594,-122.5107],
    facing:265, minDir:0.3, tide:'9414275', tideBest:[1,4], brk:'Beach',
    boards:['mid','short'], skills:['adv'],
-   zones:[{name:'North (Kelly\'s Cove to Fulton)',short:'N',k:0.5},{name:'Central (Judah to Noriega)',short:'C',k:0.65},{name:'South (Sloat)',short:'S',k:0.78}], tuned:false,
+   // Ocean Beach calibrated Dec 4 2026 ~11:40 am from a surfer report: north 8–12 ft, central/south 10–15 ft,
+   // on the same swell that put Linda Mar north at 6–8 ft.
+   zones:[{name:'North (Kelly\'s Cove to Fulton)',short:'N',k:1.0},{name:'Central (Judah to Noriega)',short:'C',k:1.2},{name:'South (Sloat)',short:'S',k:1.25}], tuned:true,
    note:'Powerful beach break with strong currents and long paddles. Kelly\'s Cove at the north end usually runs smaller; Sloat at the south end usually runs bigger. For experienced surfers.'},
   {id:'bolinas', name:'Bolinas', area:'Marin', drive:70, lat:37.88, lon:-122.69, beach:[37.9035,-122.6845],
    facing:200, minDir:0.25, tide:'9415020', tideBest:[2,5], brk:'Beach',
