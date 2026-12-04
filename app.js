@@ -161,16 +161,28 @@ const greet=()=>{const h=new Date().getHours();return h<12?'Good morning.':h<17?
 // ---------- screens ----------
 function ptsRow(row,spot){const fit=Math.max(...zoneSizes(row,spot).map(x=>sizeFit(x,SZ[S.size])));if(fit===0)return 0;
   let pts=fit+row.wind.score;if(row.tide&&row.tide.v>=spot.tideBest[0]&&row.tide.v<=spot.tideBest[1])pts+=1;return pts;}
-function homePicks(){ // only drive range + wave size; today's remaining daylight (tomorrow after 6 pm)
-  const nowH=new Date().getHours(),di=nowH>=18?1:0;
-  const out=SPOTS.filter(s=>s.drive<=S.drive).map(spot=>{
-    let rows=dayRows(spot,di);if(di===0){const left=rows.filter(r=>r.h>=nowH);if(left.length)rows=left;}
-    if(!rows.length)return null;
-    const scored=rows.map(r=>Object.assign(r,{pts:ptsRow(r,spot)}));
-    const top=scored.reduce((a,b)=>b.pts>a.pts?b:a);
+function fitRow(row,spot){return Math.max(...zoneSizes(row,spot).map(x=>sizeFit(x,SZ[S.size])));}
+function homePicks(drive,di){ // drive range + wave size only. A spot counts only if some daylight hour has the size asked for.
+  const nowH=new Date().getHours();
+  if(di==null)di=nowH>=18?1:0;if(drive==null)drive=S.drive;
+  return SPOTS.filter(s=>s.drive<=drive).map(spot=>{
+    let rows=dayRows(spot,di);if(di===0)rows=rows.filter(r=>r.h>=nowH);
+    const good=rows.filter(r=>fitRow(r,spot)===2);
+    if(!good.length)return null;
+    good.forEach(r=>{r.pts=ptsRow(r,spot);});
+    const top=good.reduce((a,b)=>b.pts>a.pts?b:a);
     return{spot,di,rows,top,score:top.pts*2,bw:bestWindow(rows),sizes:zoneSizes(top,spot)};
-  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.spot.drive-b.spot.drive);
-  return out.slice(0,3);
+  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.spot.drive-b.spot.drive).slice(0,3);
+}
+function noMatchHelp(di){ // what would work instead, without suggesting a spot outside the asked range
+  const tips=[];
+  const drives=[30,60,120,240].filter(d=>d>S.drive);
+  for(const d of drives){const p=homePicks(d,di);if(p.length){tips.push('With a '+L[d]+' drive, '+p[0].spot.name+' has '+SZS[S.size]+' waves.');break;}}
+  for(let i=di+1;i<7;i++){const p=homePicks(S.drive,i);if(p.length){tips.push('Within '+L[S.drive]+', the next day with '+SZS[S.size]+' waves is '+dayLong(i)+' at '+p[0].spot.name+(i>=4?' (less certain)':'')+'.');break;}}
+  const sizes=Object.keys(SZ).filter(k=>k!==S.size);
+  const save=S.size,alt=[];for(const k of sizes){S.size=k;if(homePicks(S.drive,di).length)alt.push(SZS[k]);}S.size=save;
+  if(alt.length)tips.push('Within '+L[S.drive]+' there are '+alt.join(' or ')+' waves '+(di?'tomorrow':'today')+'.');
+  return tips;
 }
 function home(){
   const picks=LOADED?homePicks():[],first=picks[0],di=first?first.di:(new Date().getHours()>=18?1:0);
@@ -184,7 +196,7 @@ function home(){
   h+='<div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;flex-direction:column;gap:6px"><p class="lbl">HOW FAR WILL YOU DRIVE?</p>'+mini('drive',[[30,'30 min'],[60,'1 hr'],[120,'2 hr'],[240,'3–4 hr']])+'</div>'+
     '<div style="display:flex;flex-direction:column;gap:6px"><p class="lbl">WAVE SIZE YOU WANT</p>'+mini('size',[['knee','1–2 ft'],['waist','2–3 ft'],['chest','3–5 ft'],['over','5 ft+']])+'</div></div>';
   if(!LOADED)h+='<p class="skel">Loading live forecasts for '+SPOTS.length+' spots…</p>';
-  else if(!picks.length)h+='<p class="card">No spots within '+esc(L[S.drive])+'. Try a longer drive.</p>';
+  else if(!picks.length){const tips=noMatchHelp(di);h+='<div class="card" style="display:flex;flex-direction:column;gap:8px"><p class="gr" style="margin:0;font-size:20px;font-weight:700">No good match '+(di?'tomorrow':'today')+'</p><p style="margin:0;font-size:15px">Nothing within '+esc(L[S.drive])+' has '+esc(SZS[S.size])+' waves '+(di?'tomorrow':'for the rest of today')+'.</p>'+(tips.length?'<ul style="margin:0;padding-left:18px;font-size:14px;color:var(--soft);display:flex;flex-direction:column;gap:4px">'+tips.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'')+'</div>';}
   else{
     const line=p=>esc(sizeLine(p))+' · '+esc(p.top.wind.kind.toLowerCase())+' wind · '+p.spot.drive+' min';
     const when=p=>p.score===0?'No good window '+(p.di?'tomorrow':'today'):'Best '+(p.di?'tomorrow ':'')+p.bw.text;
@@ -193,7 +205,6 @@ function home(){
       '<span class="gr" style="font-size:30px;font-weight:700;line-height:1">'+esc(first.spot.name)+'</span>'+
       '<span style="font-size:14px">'+line(first)+'</span><span style="font-size:15px;font-weight:700">'+esc(when(first))+'</span></button>';
     if(picks.length>1)h+='<div class="card" style="padding:4px 20px">'+picks.slice(1).map((p,k)=>'<button class="row" data-act="spot" data-id="'+p.spot.id+'" data-day="'+p.di+'"'+(k===0?' style="border-top:0"':'')+'><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:600">'+esc(p.spot.name)+'</span><span class="mu" style="font-size:13px">'+line(p)+'</span><span style="font-size:13px;font-weight:600;color:var(--actx)">'+esc(when(p))+'</span></span>'+badge(p.score)+'</button>').join('')+'</div>';
-    if(first.score<=4)h+='<p class="mu" style="margin:0;font-size:13px">Nothing lines up well '+(first.di?'tomorrow':'today')+' for that size. Try another size or a longer drive, or check the best days below.</p>';
   }
   h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'+
     '<button data-act="go" data-to="today" style="border:0;border-radius:20px;background:var(--sf);border:1px solid var(--bd);color:var(--tx);padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:104px;justify-content:flex-end"><span class="gr" style="font-size:18px;font-weight:700">Fine-tune</span><span class="mu" style="font-size:13px">Board, level, timing</span></button>'+
