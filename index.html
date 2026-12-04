@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paddle · NorCal surf</title>
+<meta name="description" content="Where to surf today and this week in Northern California.">
+<meta name="theme-color" content="#1A1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paddle">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1A1420;--sf:#261E2E;--bd:#3A3044;--tx:#F1E9DD;--mu:#B3A79A;--soft:#D9CEC0;--ac:#C2E57A;--acfg:#1A1420;--actx:#C2E57A;
+--chbg:#2E2340;--chbd:#5B4580;--chtx:#D9CBF0;--nav:#2E2438;--lobg:#3B2C24;--lofg:#E9C9A4;--r0:#3A3044;--r1:#4A3F55;--r2:#7E9A4E;--r3:#C2E57A;--ring:#F1E9DD;--pu:#4A3470}
+[data-theme=light]{--bg:#F5F1EA;--sf:#FFFFFF;--bd:#E2D9CC;--tx:#2A211B;--mu:#6B5D52;--soft:#4A3D33;--ac:#B5DD7E;--acfg:#1F2A12;--actx:#3F5A1E;
+--chbg:#EFE8F5;--chbd:#B8A9C9;--chtx:#4B2E6B;--nav:#FFFFFF;--lobg:#EFE8F5;--lofg:#4B2E6B;--r0:#EFE8DF;--r1:#E2D9CC;--r2:#A9D27A;--r3:#5E8E2E;--ring:#4B2E6B}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--tx)}
+body{font:16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,.gr{font-family:'Space Grotesk',system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+a{color:var(--actx)}
+main{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 120px);display:flex;flex-direction:column;gap:20px}
+.lbl{margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--mu)}
+.mu{color:var(--mu)}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:22px;padding:18px}
+.h1{margin:0;font-size:30px;line-height:1.1;font-weight:700}
+.back{align-self:flex-start;border:0;background:none;padding:0;color:var(--actx);font-size:15px;font-weight:600;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--bd);background:var(--sf);border-radius:12px;padding:9px 14px;font-size:14px;font-weight:600;min-height:44px}
+.chip[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--acfg)}
+.btn{border:0;border-radius:16px;background:var(--ac);color:var(--acfg);padding:15px;font-size:16px;font-weight:700;min-height:54px;width:100%}
+.badge{border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.row{border:0;border-top:1px solid var(--bd);background:none;padding:12px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;min-height:56px;width:100%}
+.bars{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;align-items:end;height:76px}
+.bars span{display:block;border-radius:5px}
+.ticks{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;font-size:10px;color:var(--mu);text-align:center}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.day{border:1px solid var(--bd);background:var(--sf);border-radius:12px;padding:6px 0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.day[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--acfg)}
+.dot{width:6px;height:6px;border-radius:50%}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);width:min(480px,calc(100% - 40px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--nav);border:1px solid var(--bd);border-radius:999px;padding:6px;z-index:5}
+nav button{border:0;border-radius:999px;background:transparent;color:var(--soft);font-size:14px;font-weight:600;min-height:44px}
+nav button[aria-current=page]{background:var(--ac);color:var(--acfg)}
+.skel{color:var(--mu);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><p class="skel">Loading live forecasts…</p></main>
+<nav id="nav" aria-label="Main"></nav>
+<script src="spots.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
