@@ -150,7 +150,7 @@ function chipGroup(title,key,opts,cls){
     opts.map(o=>'<button class="chip'+(cls||'')+'" data-act="set" data-k="'+key+'" data-v="'+esc(o[0])+'" aria-pressed="'+(String(S[key])===String(o[0]))+'">'+esc(o[1])+'</button>').join('')+'</div></div>';
 }
 function badge(sc){const hi=sc>=8;return '<span class="badge" style="background:'+(hi?'var(--ac)':'var(--lobg)')+';color:'+(hi?'var(--acfg)':'var(--lofg)')+'">'+sc+'/10</span>';}
-function sizeLine(ev){return ev.spot.zones.length>1?ev.spot.zones.map((z,k)=>(k===0?'N ':'S ')+fmtRange(ev.sizes[k])).join(' · '):fmtRange(ev.sizes[0]);}
+function sizeLine(ev){return ev.spot.zones.length>1?ev.spot.zones.map((z,k)=>(z.short||z.name)+' '+fmtRange(ev.sizes[k])).join(' · '):fmtRange(ev.sizes[0]);}
 function bestTxt(ev,lower){const t=ev.bw.max===0?'No good window':'Best '+ev.bw.text;return lower?t.charAt(0).toLowerCase()+t.slice(1):t;}
 function myLine(ev){return S.time==='any'?'':TL[S.time]+' looks '+RW[ev.myR].toLowerCase();}
 const summary=()=>L[S.board]+' · '+SZS[S.size]+' · '+TL[S.time]+' · up to '+L[S.drive];

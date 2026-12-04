@@ -2,19 +2,19 @@
 // lat/lon: model point just offshore. beach: the beach itself (wind, directions).
 // facing: compass direction the beach faces (degrees). minDir: smallest share of swell
 // that still reaches the beach when it comes from a poor angle (wrap, refraction).
-// zones[].k: multiplier from estimated open-coast surf to what breaks there.
+// zones[].short: one-letter label in lists. zones[].k: multiplier from estimated open-coast surf to what breaks there.
 // tide: NOAA station id. tideBest: tide range in feet (MLLW) that works best.
 // drive: rough minutes from San Francisco.
 window.SPOTS = [
   {id:'linda', name:'Linda Mar', area:'Pacifica', drive:25, lat:37.60, lon:-122.53, beach:[37.5945,-122.5045],
    facing:285, minDir:0.3, tide:'9414275', tideBest:[2,5], brk:'Beach',
    boards:['long','mid','short'], skills:['beg','int','adv'],
-   zones:[{name:'North end',k:0.62},{name:'South end',k:0.44}], tuned:true,
+   zones:[{name:'North end',short:'N',k:0.62},{name:'South end',short:'S',k:0.44}], tuned:true,
    note:'Crescent beach. The south end is sheltered by Pedro Point and runs smaller.'},
   {id:'ob', name:'Ocean Beach', area:'San Francisco', drive:15, lat:37.76, lon:-122.53, beach:[37.7594,-122.5107],
    facing:265, minDir:0.3, tide:'9414275', tideBest:[1,4], brk:'Beach',
    boards:['mid','short'], skills:['adv'],
-   zones:[{name:'Ocean Beach',k:0.65}], tuned:false,
+   zones:[{name:'North (Kelly\'s Cove to Fulton)',short:'N',k:0.6},{name:'Central (Judah to Noriega)',short:'C',k:0.65},{name:'South (Sloat)',short:'S',k:0.7}], tuned:false,
    note:'Powerful beach break with strong currents and long paddles. For experienced surfers.'},
   {id:'bolinas', name:'Bolinas', area:'Marin', drive:70, lat:37.88, lon:-122.69, beach:[37.9035,-122.6845],
    facing:200, minDir:0.25, tide:'9415020', tideBest:[2,5], brk:'Beach',
