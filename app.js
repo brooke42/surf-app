@@ -82,7 +82,8 @@ function bestWindow(rows){
 function dayRows(spot,i){
   const d=DATA[spot.id];if(!d)return[];
   const s=dayStart(i).getTime(),e=s+864e5;
-  return d.rows.filter(r=>r.t>=s&&r.t<e&&r.h>=6&&r.h<=18).map(r=>Object.assign({},r,{r:rateRow(r,spot)}));
+  const ds=dayStart(i),key=ds.getFullYear()+'-'+pad(ds.getMonth()+1)+'-'+pad(ds.getDate()),sn=(d.sun&&d.sun[key])||[6,18];
+  return d.rows.filter(r=>r.t>=s&&r.t<e&&r.h>=Math.max(6,sn[0])&&r.h<=Math.min(18,sn[1])).map(r=>Object.assign({},r,{r:rateRow(r,spot)}));
 }
 function evaluate(spot,i){
   const rows=dayRows(spot,i);if(!rows.length)return null;
@@ -107,14 +108,14 @@ function ranked(i){return eligible().map(s=>evaluate(s,i)).filter(Boolean).sort(
 // ---------- data loading ----------
 const getJSON=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status+' '+u);return r.json();};
 const marineUrl=(s,m)=>'https://marine-api.open-meteo.com/v1/marine?latitude='+s.lat+'&longitude='+s.lon+'&hourly=wave_height,swell_wave_height,swell_wave_period,swell_wave_direction&length_unit=imperial&timezone=America%2FLos_Angeles&forecast_days=8'+(m?'&models='+m:'');
-const windUrl=s=>'https://api.open-meteo.com/v1/forecast?latitude='+s.beach[0]+'&longitude='+s.beach[1]+'&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=mph&timezone=America%2FLos_Angeles&forecast_days=8';
+const windUrl=s=>'https://api.open-meteo.com/v1/forecast?latitude='+s.beach[0]+'&longitude='+s.beach[1]+'&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset&wind_speed_unit=mph&timezone=America%2FLos_Angeles&forecast_days=8';
 const tideUrl=st=>'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=PaddleSurfApp&begin_date='+ymd(dayStart(-1))+'&range=240&datum=MLLW&station='+st+'&time_zone=lst_ldt&units=english&interval=hilo&format=json';
 async function marine(s){const j=await getJSON(marineUrl(s));return j.hourly&&j.hourly.swell_wave_height.some(v=>v!=null)?j:getJSON(marineUrl(s,'ncep_gfswave025'));}
 async function tides(st){const j=await getJSON(tideUrl(st));if(j.predictions)return j;const k=await getJSON(tideUrl('9414290'));if(k.predictions)return k;throw new Error('tide');}
 
 async function loadAll(force){
   const cached=store.get('cache',null);
-  if(!force&&cached&&Date.now()-cached.at<CACHE_MIN*60e3&&cached.ver===2){DATA=revive(cached.data);UPDATED=new Date(cached.at);LOADED=true;render();return;}
+  if(!force&&cached&&Date.now()-cached.at<CACHE_MIN*60e3&&cached.ver===3){DATA=revive(cached.data);UPDATED=new Date(cached.at);LOADED=true;render();return;}
   const mCache={},tCache={};ERRORS=[];
   const jobs=SPOTS.map(async s=>{
     const mk=s.lat+','+s.lon;mCache[mk]=mCache[mk]||marine(s);
@@ -123,15 +124,16 @@ async function loadAll(force){
     if(m.status!=='fulfilled'){ERRORS.push(s.name+' waves');return;}
     if(w.status!=='fulfilled')ERRORS.push(s.name+' wind');
     if(t.status!=='fulfilled')ERRORS.push(s.name+' tide');
-    DATA[s.id]=build(s,m.value.hourly,w.status==='fulfilled'?w.value.hourly:null,t.status==='fulfilled'?t.value.predictions:[]);
+    DATA[s.id]=build(s,m.value.hourly,w.status==='fulfilled'?w.value.hourly:null,t.status==='fulfilled'?t.value.predictions:[],w.status==='fulfilled'?w.value.daily:null);
   });
   await Promise.all(jobs);
   UPDATED=new Date();LOADED=true;
-  if(Object.keys(DATA).length)store.set('cache',{at:UPDATED.getTime(),ver:2,data:DATA});
+  if(Object.keys(DATA).length)store.set('cache',{at:UPDATED.getTime(),ver:3,data:DATA});
   render();
 }
 function revive(data){return data;}
-function build(spot,H,W,preds){
+function build(spot,H,W,preds,D){
+  const sun={};if(D&&D.time)D.time.forEach((day,i)=>{const r=parseLocal(D.sunrise[i]),s=parseLocal(D.sunset[i]);sun[day]=[r.getHours(),s.getHours()];});
   const hilo=(preds||[]).map(p=>({t:parseLocal(p.t).getTime(),v:+p.v,type:p.type}));
   const rows=H.time.map((ts,i)=>{
     const d=parseLocal(ts),wi=W?W.time.indexOf(ts):-1;
@@ -141,7 +143,7 @@ function build(spot,H,W,preds){
       base:openCoast(sw,H.swell_wave_period[i],H.swell_wave_direction[i],spot),ws,wd,gust:wi>=0?W.wind_gusts_10m[wi]:null,
       wind:windOf(ws,wd,spot),tide:hilo.length?tideAt(d.getTime(),hilo):null};
   });
-  return{rows,hilo};
+  return{rows,hilo,sun};
 }
 
 // ---------- UI pieces ----------
@@ -157,25 +159,45 @@ const summary=()=>L[S.board]+' · '+SZS[S.size]+' · '+TL[S.time]+' · up to '+L
 const greet=()=>{const h=new Date().getHours();return h<12?'Good morning.':h<17?'Good afternoon.':'Good evening.';};
 
 // ---------- screens ----------
+function ptsRow(row,spot){const fit=Math.max(...zoneSizes(row,spot).map(x=>sizeFit(x,SZ[S.size])));if(fit===0)return 0;
+  let pts=fit+row.wind.score;if(row.tide&&row.tide.v>=spot.tideBest[0]&&row.tide.v<=spot.tideBest[1])pts+=1;return pts;}
+function homePicks(){ // only drive range + wave size; today's remaining daylight (tomorrow after 6 pm)
+  const nowH=new Date().getHours(),di=nowH>=18?1:0;
+  const out=SPOTS.filter(s=>s.drive<=S.drive).map(spot=>{
+    let rows=dayRows(spot,di);if(di===0){const left=rows.filter(r=>r.h>=nowH);if(left.length)rows=left;}
+    if(!rows.length)return null;
+    const scored=rows.map(r=>Object.assign(r,{pts:ptsRow(r,spot)}));
+    const top=scored.reduce((a,b)=>b.pts>a.pts?b:a);
+    return{spot,di,rows,top,score:top.pts*2,bw:bestWindow(rows),sizes:zoneSizes(top,spot)};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.spot.drive-b.spot.drive);
+  return out.slice(0,3);
+}
 function home(){
-  const today=ranked(0),best=today[0];
+  const picks=LOADED?homePicks():[],first=picks[0],di=first?first.di:(new Date().getHours()>=18?1:0);
   const tops=[0,1,2,3,4,5,6].map(i=>({i,ev:ranked(i)[0]})).filter(o=>o.ev);
   const bestDays=tops.filter(o=>o.ev.score>=6).sort((a,b)=>b.ev.score-a.ev.score).slice(0,3).sort((a,b)=>a.i-b.i);
+  const mini=(key,opts)=>'<div class="chips" style="gap:6px">'+opts.map(o=>'<button class="chip" style="padding:7px 12px;font-size:13px" data-act="set" data-k="'+key+'" data-v="'+o[0]+'" aria-pressed="'+(String(S[key])===String(o[0]))+'">'+o[1]+'</button>').join('')+'</div>';
   let h='<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+
     '<p class="lbl">'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+' · NORCAL</p>'+
     '<button class="chip" data-act="theme" aria-label="Switch to '+(S.theme==='dark'?'light':'dark')+' mode">'+(S.theme==='dark'?'Light':'Dark')+'</button></div>'+
-    '<h1 style="margin:0;font-size:34px;line-height:1.1;font-weight:700">'+greet()+'<br><span style="color:var(--actx)">'+(best?"Here's your best bet.":'Checking the surf…')+'</span></h1></div>';
+    '<h1 style="margin:0;font-size:32px;line-height:1.1;font-weight:700">'+greet()+'<br><span style="color:var(--actx)">Where to surf '+(di?'tomorrow':'today')+'.</span></h1></div>';
+  h+='<div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;flex-direction:column;gap:6px"><p class="lbl">HOW FAR WILL YOU DRIVE?</p>'+mini('drive',[[30,'30 min'],[60,'1 hr'],[120,'2 hr'],[240,'3–4 hr']])+'</div>'+
+    '<div style="display:flex;flex-direction:column;gap:6px"><p class="lbl">WAVE SIZE YOU WANT</p>'+mini('size',[['knee','1–2 ft'],['waist','2–3 ft'],['chest','3–5 ft'],['over','5 ft+']])+'</div></div>';
   if(!LOADED)h+='<p class="skel">Loading live forecasts for '+SPOTS.length+' spots…</p>';
-  else if(best){
-    h+='<button class="card" data-act="spot" data-id="'+best.spot.id+'" data-day="0" style="text-align:left;display:flex;flex-direction:column;gap:12px;border-radius:24px;padding:20px;color:var(--tx)">'+
-      '<span style="display:flex;justify-content:space-between;align-items:center;width:100%"><span class="lbl">FOR YOUR '+esc(L[S.board].toUpperCase())+' · TODAY</span>'+badge(best.score)+'</span>'+
-      '<span class="gr" style="font-size:28px;font-weight:700">'+esc(best.spot.name)+'</span>'+
-      '<span style="font-size:15px;color:var(--soft)">'+esc(sizeLine(best))+' · '+esc(best.top.wind.kind.toLowerCase())+' wind · '+best.spot.drive+' min</span>'+
-      '<span style="font-size:15px;font-weight:700;color:var(--actx)">'+esc(bestTxt(best))+(myLine(best)?' · '+esc(myLine(best)):'')+'</span></button>';
-  } else h+='<p class="card">No spots fit your drive time and level. Try a longer drive.</p>';
+  else if(!picks.length)h+='<p class="card">No spots within '+esc(L[S.drive])+'. Try a longer drive.</p>';
+  else{
+    const line=p=>esc(sizeLine(p))+' · '+esc(p.top.wind.kind.toLowerCase())+' wind · '+p.spot.drive+' min';
+    const when=p=>p.score===0?'No good window '+(p.di?'tomorrow':'today'):'Best '+(p.di?'tomorrow ':'')+p.bw.text;
+    h+='<button data-act="spot" data-id="'+first.spot.id+'" data-day="'+first.di+'" style="border:0;background:#C2E57A;color:#1A1420;border-radius:24px;padding:20px;text-align:left;display:flex;flex-direction:column;gap:10px">'+
+      '<span style="display:flex;justify-content:space-between;width:100%;font-size:13px;font-weight:700"><span>TOP PICK FOR '+esc(SZS[S.size].toUpperCase())+'</span><span>'+first.score+'/10</span></span>'+
+      '<span class="gr" style="font-size:30px;font-weight:700;line-height:1">'+esc(first.spot.name)+'</span>'+
+      '<span style="font-size:14px">'+line(first)+'</span><span style="font-size:15px;font-weight:700">'+esc(when(first))+'</span></button>';
+    if(picks.length>1)h+='<div class="card" style="padding:4px 20px">'+picks.slice(1).map((p,k)=>'<button class="row" data-act="spot" data-id="'+p.spot.id+'" data-day="'+p.di+'"'+(k===0?' style="border-top:0"':'')+'><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:600">'+esc(p.spot.name)+'</span><span class="mu" style="font-size:13px">'+line(p)+'</span><span style="font-size:13px;font-weight:600;color:var(--actx)">'+esc(when(p))+'</span></span>'+badge(p.score)+'</button>').join('')+'</div>';
+    if(first.score<=4)h+='<p class="mu" style="margin:0;font-size:13px">Nothing lines up well '+(first.di?'tomorrow':'today')+' for that size. Try another size or a longer drive, or check the best days below.</p>';
+  }
   h+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'+
-    '<button data-act="go" data-to="today" style="border:0;border-radius:20px;background:var(--ac);color:var(--acfg);padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:110px;justify-content:flex-end"><span class="gr" style="font-size:19px;font-weight:700">Where to surf</span><span style="font-size:13px">Today or this week</span></button>'+
-    '<button data-act="go" data-to="trip" style="border:0;border-radius:20px;background:var(--pu);color:#F1E9DD;padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:110px;justify-content:flex-end"><span class="gr" style="font-size:19px;font-weight:700">Plan a trip</span><span style="font-size:13px;color:#DCD0EE">Seasons around the world</span></button></div>';
+    '<button data-act="go" data-to="today" style="border:0;border-radius:20px;background:var(--sf);border:1px solid var(--bd);color:var(--tx);padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:104px;justify-content:flex-end"><span class="gr" style="font-size:18px;font-weight:700">Fine-tune</span><span class="mu" style="font-size:13px">Board, level, timing</span></button>'+
+    '<button data-act="go" data-to="trip" style="border:0;border-radius:20px;background:var(--pu);color:#F1E9DD;padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:104px;justify-content:flex-end"><span class="gr" style="font-size:18px;font-weight:700">Plan a trip</span><span style="font-size:13px;color:#DCD0EE">Seasons around the world</span></button></div>';
   if(LOADED&&bestDays.length){
     h+='<div class="card" style="padding:14px 20px 4px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="lbl">BEST DAYS THIS WEEK</h2><button class="back" data-act="week" style="font-size:13px">See all 7 days</button></div>'+
       bestDays.map(o=>'<button class="row" data-act="day" data-day="'+o.i+'"><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">'+esc(dayShort(o.i)+(o.i?' '+dayStart(o.i).getDate():''))+' · '+esc(o.ev.spot.name)+'</span><span class="mu" style="font-size:13px">'+esc(sizeLine(o.ev))+' · '+esc(bestTxt(o.ev,true))+(o.i>=4?' · less certain':'')+'</span></span>'+badge(o.ev.score)+'</button>').join('')+'</div>';
